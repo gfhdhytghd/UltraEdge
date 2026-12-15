@@ -62,8 +62,8 @@ static void providerCases(lua_State* L) {
 }
 
 static int originalMotions=0,originalAxes=0;
-static void stockMouse(CInputManager*,IPointer::SMotionEvent) {++originalMotions;}
-static void stockAxis(CInputManager*,IPointer::SAxisEvent,SP<IPointer>) {++originalAxes;}
+static void stockMouse(Input::CInputManager*,IPointer::SMotionEvent) {++originalMotions;}
+static void stockAxis(Input::CInputManager*,IPointer::SAxisEvent,SP<IPointer>) {++originalAxes;}
 static int captureProvider(lua_State* L) {PROTO::capture.active=true;return hold(L);}
 static int captureAction(lua_State*) {PROTO::capture.active=true;return 0;}
 static void resetCapture() {
@@ -74,7 +74,7 @@ static void resetCapture() {
  wheelHook.m_original=reinterpret_cast<void*>(stockAxis);
 }
 static void captureCases(lua_State* L) {
- auto timer=std::make_shared<CEventLoopTimer>();
+ auto timer=std::make_shared<EventLoop::CEventLoopTimer>();
  for(bool viewflow:{false,true}) {
   auto capture=[&](bool active){if(viewflow)viewflowCaptured=active;else PROTO::capture.active=active;};
   resetCapture();
@@ -144,7 +144,7 @@ static void captureQueryCases(lua_State* L) {
  once([&]{process();});assert(ticks==2);
  once([&]{process();});assert(holds==2);
  once([&]{mouse(nullptr,{});});
- once([&]{timerTick(std::make_shared<CEventLoopTimer>(),nullptr);});
+ once([&]{timerTick(std::make_shared<EventLoop::CEventLoopTimer>(),nullptr);});
  once([&]{region(*rules[0]);});
  once([&]{action(*rules[0],edge::Action::Enter);});
  resetCapture();
@@ -153,7 +153,7 @@ static void captureQueryCases(lua_State* L) {
  once([&]{wheel(nullptr,{60,WL_POINTER_AXIS_VERTICAL_SCROLL,WL_POINTER_AXIS_SOURCE_FINGER},pointer);});
  // One timer invocation calls both process and swipe end on scroll timeout.
  fakeTime+=200;
- once([&]{timerTick(std::make_shared<CEventLoopTimer>(),nullptr);});
+ once([&]{timerTick(std::make_shared<EventLoop::CEventLoopTimer>(),nullptr);});
  assert(ticks==1);
  resetCapture();
  run(L,"assert(edge.rule{mode='swipe',fingers=3,direction='right',on_enter=tick,consume=true})");
@@ -182,7 +182,7 @@ static void captureTailCases(lua_State* L) {
                 "assert(edge.rule{mode='swipe',on_enter=tick,consume=false})");
   Event::SCallbackInfo begin;swipeBegin({3},begin);assert(begin.cancelled==consume);
   if(viewflow)viewflowCaptured=true;else PROTO::capture.active=true;
-  timerTick(std::make_shared<CEventLoopTimer>(),nullptr);
+  timerTick(std::make_shared<EventLoop::CEventLoopTimer>(),nullptr);
   assert(nativeSwipe.entries.empty());
   Event::SCallbackInfo during;swipeUpdate({{60,0}},during);
   assert(during.cancelled==consume);
@@ -220,7 +220,7 @@ static void staleCallbackCases(lua_State* L) {
 
  run(L,"assert(edge.rule{mode='enter',on_enter=tick,hold=hold})");
  process();assert(ticks==1);
- lockManager.locked=true;timerTick(std::make_shared<CEventLoopTimer>(),nullptr);
+ lockManager.locked=true;timerTick(std::make_shared<EventLoop::CEventLoopTimer>(),nullptr);
  assert(holds==0&&!rules[0]->state.active);
  lockManager.locked=false;
  resetCapture();
@@ -240,7 +240,7 @@ static void staleCallbackCases(lua_State* L) {
   if (!keepWrapper)
    pointer.reset();
   fakeTime+=200;
-  timerTick(std::make_shared<CEventLoopTimer>(),nullptr);
+  timerTick(std::make_shared<EventLoop::CEventLoopTimer>(),nullptr);
   assert(ticks==0&&!scrollSwipe.captured&&scrollAxes==0);
  }
  run(L,"assert(not edge.rule{mode='swipe',fingers=4294967298,on_enter=tick})");

@@ -35,7 +35,9 @@ static Manager* mgr() { static Manager m; return &m; }
 }
 struct LockManager { bool locked=false; bool isSessionLocked() { return locked; } };
 static LockManager lockManager;
-static auto* g_pSessionLockManager = &lockManager;
+namespace SessionLock {
+static LockManager* mgr() { return &lockManager; }
+}
 template<class T> using SP=std::shared_ptr<T>;
 template<class T> struct WP:std::weak_ptr<T> {
  using std::weak_ptr<T>::weak_ptr;
@@ -108,10 +110,12 @@ struct IPointer {
 constexpr int WL_POINTER_AXIS_SOURCE_FINGER=1,WL_POINTER_AXIS_VERTICAL_SCROLL=0,LIBINPUT_CONFIG_SCROLL_2FG=2;
 static int libinput_device_config_scroll_get_method(void*){return LIBINPUT_CONFIG_SCROLL_2FG;}
 namespace Event {struct SCallbackInfo{bool cancelled=false;};}
+namespace Input {
 struct CInputManager {
  void onMouseMoved(IPointer::SMotionEvent);
  void onMouseWheel(IPointer::SAxisEvent, SP<IPointer>);
 };
+}
 struct CFunctionHook {void* m_original=nullptr;};
 static CFunctionHook motionHook, wheelHook;
 static CFunctionHook* hook=&motionHook;
@@ -123,6 +127,10 @@ static bool viewflowQuery(){++captureQueries;return viewflowCaptured;}
 struct FakePlugin {std::string m_name="viewflow-hyprland";void* m_handle=this;};
 struct FakePlugins {FakePlugin plugin;bool loaded=true;std::vector<FakePlugin*> getAllPlugins(){++captureScans;return loaded?std::vector<FakePlugin*>{&plugin}:std::vector<FakePlugin*>{};}};
 static FakePlugins plugins;
-static FakePlugins* g_pPluginSystem=&plugins;
+namespace Plugins {
+static FakePlugins* system() { return &plugins; }
+}
 static void* dlsym(void*,const char*){++captureLookups;return viewflowExport?reinterpret_cast<void*>(viewflowQuery):nullptr;}
+namespace EventLoop {
 struct CEventLoopTimer {void updateTimeout(std::chrono::milliseconds){}};
+}

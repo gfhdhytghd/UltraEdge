@@ -15,10 +15,10 @@ source = (root / "src/main.cpp").read_text()
 bodies = source[source.index("struct Binding {"):source.index("static void mouse(")]
 config = source[source.index("static int addRule("):source.index("static SP<IPC::Socket1::SCommand> status;")]
 declarations_start = "static bool inputCaptured();" if "static bool inputCaptured();" in source else "static bool localInputAllowed();"
-aliases = source[source.index("using MouseFn ="):source.index("static SP<CEventLoopTimer> timer;")]
+aliases = source[source.index("using MouseFn ="):source.index("static SP<EventLoop::CEventLoopTimer> timer;")]
 declarations = source[source.index(declarations_start):source.index("struct Binding {")]
 inputs = source[source.index("static void mouse("):source.index("static int addRule(")]
-timer_start = source.index("[](SP<CEventLoopTimer> self, void *)")
+timer_start = source.index("[](SP<EventLoop::CEventLoopTimer> self, void *)")
 timer_end = source.index("},\n      nullptr", timer_start) + 1
 timer = "\nstatic auto timerTick = " + source[timer_start:timer_end] + ";\n"
 listeners = ""

@@ -5,9 +5,9 @@
 #include <src/config/ConfigValue.hpp>
 #include <src/config/lua/ConfigManager.hpp>
 #include <src/event/EventBus.hpp>
-#include <src/managers/SessionLockManager.hpp>
-#include <src/managers/eventLoop/EventLoopManager.hpp>
-#include <src/managers/input/InputManager.hpp>
+#include <src/eventLoop/EventLoopManager.hpp>
+#include <src/input/InputManager.hpp>
+#include <src/sessionLock/SessionLockManager.hpp>
 #include <src/output/Monitor.hpp>
 #include <src/plugins/HookSystem.hpp>
 #include <src/plugins/PluginAPI.hpp>
@@ -29,14 +29,14 @@ using Json = nlohmann::json;
 static HANDLE handle;
 static CFunctionHook *hook;
 static CFunctionHook *axisHook;
-using MouseFn = void (*)(CInputManager *, IPointer::SMotionEvent);
-using WheelFn = void (*)(CInputManager *, IPointer::SAxisEvent, SP<IPointer>);
-static_assert(std::is_same_v<decltype(&CInputManager::onMouseMoved),
-                             void (CInputManager::*)(IPointer::SMotionEvent)>);
-static_assert(std::is_same_v<decltype(&CInputManager::onMouseWheel),
-                             void (CInputManager::*)(IPointer::SAxisEvent,
-                                                    SP<IPointer>)>);
-static SP<CEventLoopTimer> timer;
+using MouseFn = void (*)(Input::CInputManager *, IPointer::SMotionEvent);
+using WheelFn = void (*)(Input::CInputManager *, IPointer::SAxisEvent, SP<IPointer>);
+static_assert(std::is_same_v<decltype(&Input::CInputManager::onMouseMoved),
+                             void (Input::CInputManager::*)(IPointer::SMotionEvent)>);
+static_assert(std::is_same_v<decltype(&Input::CInputManager::onMouseWheel),
+                             void (Input::CInputManager::*)(IPointer::SAxisEvent,
+                                                           SP<IPointer>)>);
+static SP<EventLoop::CEventLoopTimer> timer;
 static std::vector<CHyprSignalListener> listeners;
 static bool paused = false, processing = false;
 static std::string error;
@@ -93,7 +93,7 @@ static SP<Config::Lua::SLuaStateLifetime> rulesLifetime;
 static bool callbacksAllowed() {
   if (!localInputAllowed())
     return false;
-  if (!g_pSessionLockManager->isSessionLocked())
+  if (!SessionLock::mgr()->isSessionLocked())
     return true;
   clearGestures();
   for (auto &b : rules)
@@ -270,7 +270,7 @@ static void process(edge::Point delta = {}, bool motion = false) {
     failure(e.what());
   }
 }
-static void mouse(CInputManager *self, IPointer::SMotionEvent e) {
+static void mouse(Input::CInputManager *self, IPointer::SMotionEvent e) {
   CaptureScope capture;
   if (!localInputAllowed()) {
     reinterpret_cast<MouseFn>(hook->m_original)(self, e);
@@ -404,9 +404,9 @@ static void discardDeadRules() {
 static bool inputCaptured() {
   if (PROTO::inputCapture && PROTO::inputCapture->isCaptured())
     return true;
-  if (!g_pPluginSystem)
+  if (!Plugins::system())
     return false;
-  for (const auto *plugin : g_pPluginSystem->getAllPlugins()) {
+  for (const auto *plugin : Plugins::system()->getAllPlugins()) {
     if (!plugin || plugin->m_name != "viewflow-hyprland" || !plugin->m_handle)
       continue;
     // Resolve from the current handle each time, never retain an export across
@@ -433,7 +433,7 @@ static bool localInputAllowed() {
     b->state.reset();
   return false;
 }
-static void wheel(CInputManager *self, IPointer::SAxisEvent e,
+static void wheel(Input::CInputManager *self, IPointer::SAxisEvent e,
                   SP<IPointer> pointer) {
   CaptureScope capture;
   if (!localInputAllowed()) {
@@ -620,7 +620,7 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE h) {
   void *address = nullptr;
   size_t matches = 0;
   for (auto &f : HyprlandAPI::findFunctionsByName(h, "onMouseMoved"))
-    if (f.demangled == "CInputManager::onMouseMoved(IPointer::SMotionEvent)") {
+    if (f.demangled == "Input::CInputManager::onMouseMoved(IPointer::SMotionEvent)") {
       address = f.address;
       ++matches;
     }
@@ -633,7 +633,7 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE h) {
   void *wheelAddress = nullptr;
   matches = 0;
   for (auto &f : HyprlandAPI::findFunctionsByName(h, "onMouseWheel"))
-    if (f.demangled == "CInputManager::onMouseWheel(IPointer::SAxisEvent, "
+    if (f.demangled == "Input::CInputManager::onMouseWheel(IPointer::SAxisEvent, "
                        "Hyprutils::Memory::CSharedPointer<IPointer>)") {
       wheelAddress = f.address;
       ++matches;
@@ -687,9 +687,9 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE h) {
           info.cancelled = true;
       }));
   // Animation ticks stop on idle desktops. Dwell/hold must keep working there.
-  timer = makeShared<CEventLoopTimer>(
+  timer = makeShared<EventLoop::CEventLoopTimer>(
       std::chrono::milliseconds(16),
-      [](SP<CEventLoopTimer> self, void *) {
+      [](SP<EventLoop::CEventLoopTimer> self, void *) {
         CaptureScope capture;
         if (!rules.empty())
           process();
@@ -702,7 +702,7 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE h) {
         self->updateTimeout(std::chrono::milliseconds(16));
       },
       nullptr);
-  g_pEventLoopManager->addTimer(timer);
+  EventLoop::mgr()->addTimer(timer);
   listeners.push_back(Event::bus()->m_events.exit.listen([] {
     clearRules();
     clearScroll();
@@ -759,8 +759,8 @@ APICALL EXPORT void PLUGIN_EXIT() {
   }
   if (timer) {
     timer->cancel();
-    if (g_pEventLoopManager)
-      g_pEventLoopManager->removeTimer(timer);
+    if (EventLoop::mgr())
+      EventLoop::mgr()->removeTimer(timer);
     timer.reset();
   }
   if (hook) {
