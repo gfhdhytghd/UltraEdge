@@ -620,7 +620,8 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE h) {
   void *address = nullptr;
   size_t matches = 0;
   for (auto &f : HyprlandAPI::findFunctionsByName(h, "onMouseMoved"))
-    if (f.demangled == "Input::CInputManager::onMouseMoved(IPointer::SMotionEvent)") {
+    if (f.demangled ==
+        "Input::CInputManager::onMouseMoved(Input::SPointerMotionEvent)") {
       address = f.address;
       ++matches;
     }
@@ -633,8 +634,9 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE h) {
   void *wheelAddress = nullptr;
   matches = 0;
   for (auto &f : HyprlandAPI::findFunctionsByName(h, "onMouseWheel"))
-    if (f.demangled == "Input::CInputManager::onMouseWheel(IPointer::SAxisEvent, "
-                       "Hyprutils::Memory::CSharedPointer<IPointer>)") {
+    if (f.demangled ==
+        "Input::CInputManager::onMouseWheel(Input::SPointerAxisEvent, "
+        "Hyprutils::Memory::CSharedPointer<IPointer>)") {
       wheelAddress = f.address;
       ++matches;
     }
